@@ -3,8 +3,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#0b0b0e', panel: '#151519', panel2: '#1f2026', line: '#303137',
-        accent: '#f43f4d', subdued: '#9ca0ab'
+        canvas: '#0c1118', panel: '#141d27', panel2: '#1b2936', line: '#334556',
+        accent: '#5eead4', 'accent-hover': '#99f6e4', 'accent-ink': '#082420', subdued: '#aabacb'
       }
     }
   }, plugins: []

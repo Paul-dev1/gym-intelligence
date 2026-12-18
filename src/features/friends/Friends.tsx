@@ -152,7 +152,7 @@ function RecordChart({series,selected,metric}:{series:SocialPR[];selected:string
   const first=Math.min(...times),last=Math.max(...times),low=Math.min(...values),high=Math.max(...values);
   const x=(r:SocialPR)=>15+270*(Date.parse(r.recorded_at)-first)/Math.max(1,last-first);
   const y=(r:SocialPR)=>110-90*(metricValue(r,metric)-low)/Math.max(1,high-low);
-  const colors=['#f87171','#60a5fa'];
+  const colors=['#5eead4','#93c5fd'];
   const active=point && items.includes(point) ? point : items.at(-1)!;
   return <div className="panel2">
     <h4 className="font-semibold">Verlauf der Tagesbestleistungen</h4>

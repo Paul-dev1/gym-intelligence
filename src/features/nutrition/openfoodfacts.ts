@@ -1,6 +1,6 @@
 import { isFood, type Food, type Unit } from './types';
 
-const agent = 'GymIntelligence/0.1 (https://github.com/Paul-dev1/gym-intelligence)';
+const agent = 'STRIVN/0.1 (https://github.com/Paul-dev1/gym-intelligence)';
 const fields = 'code,product_name,product_name_de,brands,nutriments,nutrition_data_per,serving_size,no_nutrition_data';
 const lastCall: Partial<Record<'search' | 'product', number>> = {};
 export const barcodeIsValid = (code: string) => /^\d{4,20}$/.test(code);

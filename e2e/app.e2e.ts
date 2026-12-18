@@ -4,6 +4,12 @@ test('Trainingsplan bearbeiten, Satz erfassen und PWA offline wieder öffnen', a
   const unexpected: string[] = [];
   page.on('pageerror', err => unexpected.push(err.message));
   await page.goto('/');
+  await expect(page).toHaveTitle('STRIVN');
+  await expect(page.getByText('STRIVN', {exact:true})).toBeVisible();
+  const manifestUrl = await page.locator('link[rel="manifest"]').getAttribute('href');
+  expect(manifestUrl).toBeTruthy();
+  const manifest = await (await page.request.get(manifestUrl!)).json();
+  expect(manifest).toMatchObject({name:'STRIVN',short_name:'STRIVN',start_url:'./',scope:'./'});
   const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
   await expect(nav.getByRole('button', {name:'Coach'})).toHaveCount(0);
   await nav.getByRole('button', {name:'Training',exact:true}).click();
@@ -13,11 +19,21 @@ test('Trainingsplan bearbeiten, Satz erfassen und PWA offline wieder öffnen', a
   await page.getByRole('button',{name:/^Bankdrücken/}).first().click();
   await page.getByRole('button',{name:'Zurück zur Trainingauswahl'}).click();
   await page.getByRole('button',{name:/^Training A/}).click();
+  await page.getByLabel('Gewicht kg').fill('246.9');
+  await page.getByLabel('Wdh.', {exact:true}).fill('50');
   await page.getByRole('button',{name:'Satz speichern'}).click();
+  const volume = page.getByRole('button',{name:'Volumen: 12.345 kg × Wiederholungen'});
+  await expect(volume).toHaveText('12,3 Tsd.');
+  await volume.click();
+  await expect(volume).toHaveText('12.345');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth));
+  await volume.click();
+  await expect(volume).toHaveText('12,3 Tsd.');
   await expect(page.getByText('Satz gespeichert.')).toBeVisible();
   page.once('dialog', d=>d.accept());
   await page.getByRole('button',{name:'Training abschließen'}).click();
   await expect(page.getByText('Training A',{exact:true})).toBeVisible();
+  await expect(volume).toHaveText('12,3 Tsd.');
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
@@ -25,6 +41,7 @@ test('Trainingsplan bearbeiten, Satz erfassen und PWA offline wieder öffnen', a
   await page.reload();
   await nav.getByRole('button',{name:'Fortschritt',exact:true}).click();
   await expect(page.getByText('Training A',{exact:true})).toBeVisible();
+  await expect(volume).toHaveText('12,3 Tsd.');
   await nav.getByRole('button',{name:'Mehr',exact:true}).click();
   await expect(page.getByRole('button',{name:/^Ernährung/})).toBeVisible();
   await expect(page.getByRole('button',{name:/^Freunde/})).toBeVisible();

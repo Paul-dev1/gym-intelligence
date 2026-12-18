@@ -244,9 +244,9 @@ function Chart({points, average, c}: {points: Point[]; average: boolean; c: Body
     <svg viewBox="0 0 350 126" className="w-full max-h-64" role="img" aria-label={'Verlauf: ' + c.label}>
       <line x1="10" y1="112" x2="340" y2="112" stroke="#52525b" />
       <line x1={x(target.time)} y1="12" x2={x(target.time)} y2="112" stroke="#71717a" strokeDasharray="2 3" />
-      <polyline fill="none" stroke="#fb7185" strokeWidth="2" points={line(points)} />
+      <polyline fill="none" className="stroke-accent" strokeWidth="2" points={line(points)} />
       {average && <polyline fill="none" stroke="#fbbf24" strokeWidth="2" strokeDasharray="4 4" points={line(movingMean(points))} />}
-      {points.map(p => <circle key={p.id} cx={x(p.time)} cy={y(p.value)} r={target.id === p.id ? '5' : '3'} fill={target.id === p.id ? '#fff' : '#fb7185'}
+      {points.map(p => <circle key={p.id} cx={x(p.time)} cy={y(p.value)} r={target.id === p.id ? '5' : '3'} className={target.id === p.id ? 'fill-white' : 'fill-accent'}
         onPointerEnter={() => select(p.id)} onClick={() => select(p.id)} />)}
     </svg>
     <label className="flex flex-col gap-1">

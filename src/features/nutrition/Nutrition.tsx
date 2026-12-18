@@ -79,7 +79,7 @@ export default function Nutrition() {
         <SummaryGrid summary={summary}/>
         {goal && <div>
           <p className="subtle">{totalText(summary.kcal,'kcal')} erfasst / {fmt.format(goal.kcal)} kcal Ziel</p>
-          <progress className="w-full accent-red-500" aria-label="Erfasste Kalorien im Verhältnis zum Ziel" max={goal.kcal} value={Math.min(summary.kcal.value,goal.kcal)} />
+          <progress className="w-full accent-accent" aria-label="Erfasste Kalorien im Verhältnis zum Ziel" max={goal.kcal} value={Math.min(summary.kcal.value,goal.kcal)} />
         </div>}
         <button type="button" className="btn-muted" aria-expanded={showGoal} onClick={()=>setShowGoal(x=>!x)}>{goal?'Ziel ändern':'Optionales Kalorienziel'}</button>
         {showGoal && <GoalForm goal={goal} save={(value)=>{void action(async()=>{if (value) await db.nutritionGoals.put(value); else await db.nutritionGoals.delete('default'); setShowGoal(false);}, 'Ziel aktualisiert.');}} />}
@@ -145,7 +145,7 @@ function DateControls({day,choose,calendar,toggle}:{day:string;choose:(day:strin
       <div className="grid grid-cols-7 gap-1">
         {['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=><span key={x} className="text-center text-sm text-subdued">{x}</span>)}
         {Array.from({length:(dateFromDay(monthDay).getDay()+6)%7},(_,i)=><span key={i}/>)}
-        {periodDays(monthDay,'month').map(x=><button type="button" aria-pressed={x===day} key={x} aria-label={displayDay(x)} className={`rounded-lg text-sm min-h-9 ${x===day?'bg-accent':'bg-panel2 hover:bg-[#31323a]'}`} onClick={()=>{choose(x);toggle();}}>{Number(x.slice(8))}</button>)}
+        {periodDays(monthDay,'month').map(x=><button type="button" aria-pressed={x===day} key={x} aria-label={displayDay(x)} className={`rounded-lg text-sm min-h-9 ${x===day?'bg-accent text-accent-ink':'bg-panel2 hover:bg-line'}`} onClick={()=>{choose(x);toggle();}}>{Number(x.slice(8))}</button>)}
       </div>
     </div>}
   </div>;

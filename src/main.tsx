@@ -9,6 +9,6 @@ function Boot() {
   const [ready, setReady] = React.useState(false);
   React.useEffect(() => { initializeDatabase().then(()=>setReady(true)).catch(err=>setError(String(err))); }, []);
   if (error) return <div className="p-8 text-white">Die lokale Datenbank konnte nicht gestartet werden: {error}. Prüfe deine Browser-Einstellungen und freien Speicherplatz.</div>;
-  return ready ? <App/> : <div className="p-8 text-white">GYM INTELLIGENCE wird geladen ...</div>;
+  return ready ? <App/> : <div className="p-8 text-white">STRIVN wird geladen ...</div>;
 }
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><Boot /></React.StrictMode>);
