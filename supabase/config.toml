@@ -1,0 +1,22 @@
+project_id = "gym-intelligence-local"
+
+[api]
+port = 54321
+schemas = ["public", "graphql_public"]
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:4173"
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+# Local-only: hosted deployments should require e-mail confirmation.
+enable_confirmations = false
+
+[db.seed]
+enabled = false

@@ -1,8 +1,8 @@
-# GYM INTELLIGENCE v0.1
+# GYM INTELLIGENCE
 
-Eine **lokal speichernde Fitness-PWA für iPhone und PC**. Phase 1 (Architektur) und der erste nutzbare Stand von Phase 2 (Workout Tracker) sind implementiert. Bewusst keine als echt ausgegebene KI in dieser Version.
+Eine **lokal speichernde Fitness-PWA für iPhone und PC**. Training, Ernährung und Körperwerte werden lokal gespeichert. Das optionale Freundessystem teilt nur selbst gewählte Bestleistungen.
 
-## Funktionen in Version 0.1
+## Funktionen
 
 - Dashboard und fünf Bereiche in deutscher Sprache
 - Trainingspläne und Trainingstage anlegen, umbenennen, löschen und ändern
@@ -16,7 +16,9 @@ Eine **lokal speichernde Fitness-PWA für iPhone und PC**. Phase 1 (Architektur)
 - JSON-Backup, JSON-Import mit Prüfung, CSV-Export, Sicherungserinnerung
 - Mobile PWA mit App-Icon und Offline-Precache
 
-Noch **nicht umgesetzt**: KI-Videotechnik, Diagramme, automatische Coaching-Berichte, Bilder-/PDF-Planimport, Supersatzlogik, echte Synchronisierung. Sie sind in der ursprünglichen Roadmap für spätere Phasen gedacht.
+- **Mehr → Ernährung:** Mahlzeiten, Lebensmittel und Rezepte, Kalorien und Makros, freiwilliges Ziel und Verlaufsübersichten. Manuelle Einträge funktionieren ohne Internet.
+- **Mehr → Körperwerte:** freiwillige Messungen, eigene Kategorien, Diagramme und optionale private Fotos.
+- **Mehr → Freunde:** optionale Online-Anmeldung, private Profile, Freigaben pro Übung, Vergleiche und Bestenlisten unter bestätigten Freunden. Der bisherige Coach-Platzhalter ist entfernt.
 
 ## 1. Start auf deinem Windows-PC
 
@@ -74,22 +76,36 @@ Erstelle das GitHub-Repository zuerst. Git und eine Anmeldung bei GitHub sind f�
 
 Beim allerersten Start wird ein leerer Plan „Mein Trainingsplan“ und ein leerer Tag „Training A“ erstellt. **Es wurden absichtlich keine Gewichte oder Sätze erfunden.** Öffne `Training > Pläne`, lege deine Tage an und wähle Übungen aus der Bibliothek. Erst danach kannst du den Trainingstag starten.
 
-## 4. Datenschutz und Datensicherung
+## 4. Freundesbereich einrichten (optional)
 
-Die App verwendet kein Backend. Trainingsdaten werden in der IndexedDB des jeweiligen Browser-Ursprungs abgelegt. Nutze `Einstellungen > Komplettes JSON-Backup`, und speichere diese Datei über das Teilen-/Dateien-System separat. Die PWA synchronisiert iPhone und Windows **nicht** automatisch; beide führen unabhängige Datenbanken. Um zu übertragen, exportiere/importiere JSON. Import **überschreibt** den bisherigen lokalen Bestand.
+Training, Ernährung und Körperwerte benötigen kein Konto. Für geräteübergreifende Freundschaften braucht die App eine eigene Supabase-Instanz; GitHub Pages hostet nur das Frontend.
+
+1. Ein eigenes Supabase-Projekt im kostenlosen Tarif wählen. Keine kostenpflichtigen Add-ons aktivieren.
+2. Die SQL-Migration unter `supabase/migrations/` in der Projekt-Datenbank anwenden. E-Mail-Anmeldung und die Bestätigungs-E-Mail aktivieren und die produktive HTTPS-App-Adresse in den Auth-URL-Einstellungen eintragen. Projekt und Rechte zuerst mit Testkonten prüfen; Für Bestätigungs- und Reset-Mails an Freunde ist eigener SMTP-Versand erforderlich: [Die Standardzustellung sendet nur ans Projektteam](https://supabase.com/docs/guides/auth/auth-smtp). Nutze dafür einen bereits vorhandenen oder kostenlosen SMTP-Dienst; aktiviere keinen kostenpflichtigen Tarif.
+3. Für lokale Entwicklung `.env.example` nach `.env.local` kopieren. Für GitHub Pages in den Repository-Einstellungen unter **Secrets and variables → Actions → Variables** die Variablen `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` setzen. Nur Projekt-URL und öffentlichen Publishable Key verwenden, **nie** einen Secret- oder Service-Role-Key. Das Frontend bündelt diese Werte.
+4. App neu bauen. Im Freundesbereich registrieren, Benutzernamen auswählen und mit einem zweiten eigenen Testkonto eine Freundschaft bestätigen. Sichtbarkeit und Blockieren prüfen, bevor echte Daten geteilt werden.
+
+Kein Online-Konto ist vorab eingerichtet. Ohne Konfiguration bleibt der Freundesbereich deaktiviert; die lokalen Bereiche funktionieren weiterhin. Anfragen-Hinweise erscheinen in der App, nicht als Push-Nachrichten. Eine geteilte Bestleistung ist keine automatische Gerätesicherung. Geteilte Daten können beim Freundesvergleich angezeigt werden, solange die Freigabe und Freundschaft bestehen. Private Daten wie Körperwerte, Ernährung, Fotos und komplette Trainingspläne gelangen nicht an den Freundeserver.
+
+## 5. Datenschutz und Datensicherung
+
+Private Trainings-, Ernährungs- und Körperdaten liegen in der IndexedDB des jeweiligen Browser-Ursprungs. Online-Lebensmittelsuche sendet den Suchbegriff oder Barcode an Open Food Facts, nicht dein Ernährungstagebuch. Nutze `Einstellungen > Komplettes JSON-Backup`, und speichere diese Datei über das Teilen-/Dateien-System separat. Die PWA synchronisiert iPhone und Windows **nicht** automatisch; beide führen unabhängige Datenbanken. Um zu übertragen, exportiere/importiere JSON. Import **überschreibt** die in der Datei enthaltenen Bereiche. Ein altes Schema-1-Backup lässt neue Ernährungs- und Körperdaten unangetastet. Komplettsicherungen können private Bilder enthalten und sind nicht verschlüsselt: Nur privat speichern. Das Freundeskonto und serverseitig geteilte Rekorde sind nicht Teil der Datei.
 
 **Wichtig:** Falls du die App von einer anderen URL/Subdomain öffnest oder auf GitHub Pages später umbenennst, kann der Browser einen **neuen lokalen Datenspeicher** anlegen. Vorher sichern!
 
-## 5. Tests, Qualität und weitere Entwicklung
+### Wiederherstellung vor einer Rückkehr zu Version 0.1
+
+Der Code-Sicherungspunkt vor dem Update ist [`ffa2be9`](https://github.com/Paul-dev1/gym-intelligence/commit/ffa2be96c597a283ae06ef4eba3834bf53ef03e8). Die aktualisierte App kann ältere Backups einlesen; die alte App kann neue Komplett-Backups nicht zurücklesen. Wenn du zur alten App zurückwillst, sichere vorher aus der aktualisierten App **beide** Dateien: das komplette JSON-Backup für die neuen Daten und „Trainings-Backup für Version 0.1“ für die alte App. Überprüfe beide Dateien. Teste die alte App und den Import zunächst in einem separaten Browserprofil; lösche den bisherigen Browserspeicher nicht, solange deine Sicherung nicht verifiziert ist.
+
+## 6. Tests, Qualität und weitere Entwicklung
 
 ```powershell
 npm test
 npm run build
-npm run preview
+npx playwright install chromium
+npm run test:e2e
 ```
 
-Die Statistik- und Importvalidierung werden mit Vitest getestet. Vor echter Nutzung zusätzlich manuell prüfen: Start, Sätze schreiben, Schließen, Wiederöffnen, Restore, Flugmodus und die Home-Screen-PWA auf dem iPhone.
+Vitest prüft Rechenfunktionen, lokales Datenbankschema und Backup. Playwright prüft die gebaute App einschließlich Offlinebetrieb in Chromium mit Desktop- und Smartphone-Layout. Teste zusätzlich auf deinem iPhone in Safari, besonders Kamera, Fotoimport und Installation als PWA.
 
-Für Struktur, Datenmodell, Grenzen und Sicherungsstrategie siehe [`ARCHITEKTUR.md`](./ARCHITEKTUR.md).
-
-**Status der ZIP-Version:** Quellcode und TypeScript-Syntax wurden erstellt/geprüft. Ein vollständiger npm-Build in der Erstellungsumgebung war wegen fehlendem Zugang zur npm-Registry nicht möglich. Der mitgelieferte GitHub-Actions-Workflow führt Build und Tests beim Deployment aus. Eventuelle Fehler sind daher auf dem Zielsystem bzw. im CI-Log zu beheben, bevor von einer getesteten Produktionsversion gesprochen werden kann.
+Weitere Details stehen in [ARCHITEKTUR.md](./ARCHITEKTUR.md). Die Lebensmitteldaten stammen bei Online-Treffern von [Open Food Facts](https://world.openfoodfacts.org/terms-of-use); fehlende Werte bleiben unbekannt. Barcode-Kamera setzt die Geräteunterstützung voraus, Nummerneingabe bleibt möglich.

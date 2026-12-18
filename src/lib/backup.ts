@@ -1,6 +1,19 @@
 import { db } from './db';
 import type { ExportV1, Exercise, Plan, Session, WorkoutSet, Preference } from '../types';
 import { MUSCLES } from '../types';
+import { isBodyCategory, isBodyMeasurement, type BodyCategory, type BodyMeasurement } from '../features/body/types';
+import { isFood, isFoodEntry, isRecipe, isNutritionGoal, type Food, type FoodEntry, type Recipe, type NutritionGoal } from '../features/nutrition/types';
+
+export type ExportV2 = Omit<ExportV1, 'schemaVersion'> & {
+  schemaVersion: 2;
+  foods: Food[];
+  foodEntries: FoodEntry[];
+  recipes: Recipe[];
+  nutritionGoals: NutritionGoal[];
+  bodyMeasurements: BodyMeasurement[];
+  bodyCategories: BodyCategory[];
+};
+const MAX_BACKUP_BYTES = 100_000_000;
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown, max = 2000): v is string => typeof v === 'string' && v.length <= max;
@@ -13,8 +26,10 @@ const validSession = (v: unknown): v is Session => object(v) && id(v.id) && id(v
 const validSet = (v: unknown): v is WorkoutSet => object(v) && id(v.id) && id(v.sessionId) && id(v.planExerciseId) && id(v.exerciseId) && num(v.weight,2000) && typeof v.reps === 'number' && Number.isInteger(v.reps) && (v.reps as number)>=0 && (v.reps as number)<=1000 && (v.rir === null || typeof v.rir === 'number' && Number.isInteger(v.rir) && (v.rir as number)>=0 && (v.rir as number)<=10) && ['work','warmup','drop'].includes(v.kind as string) && num(v.completedAt);
 const validPref = (v: unknown): v is Preference => object(v) && id(v.key) && str(v.value,3000);
 
-export function validateBackup(value: unknown): ExportV1 {
-  if (!object(value) || value.app !== 'gym-intelligence' || value.schemaVersion !== 1) throw new Error('Datei ist kein unterstütztes GYM-INTELLIGENCE-Backup (Schema 1).');
+export function validateBackup(value: unknown): ExportV1 | ExportV2 {
+  if (!object(value) || value.app !== 'gym-intelligence' || (value.schemaVersion !== 1 && value.schemaVersion !== 2)) {
+    throw new Error('Datei ist kein unterstütztes GYM-INTELLIGENCE-Backup (Schema 1 oder 2).');
+  }
   const buckets: [string, unknown, (v:unknown)=>boolean][] = [
     ['exercises', value.exercises, validExercise], ['plans',value.plans,validPlan],
     ['sessions',value.sessions,validSession], ['sets',value.sets,validSet], ['preferences',value.preferences,validPref]
@@ -22,12 +37,24 @@ export function validateBackup(value: unknown): ExportV1 {
   for (const [name, arr, predicate] of buckets) {
     if (!Array.isArray(arr) || arr.length > 100000 || !arr.every(predicate)) throw new Error(`Ungültige Daten im Bereich ${name}.`);
   }
-  const b = value as unknown as ExportV1;
+  const b = value as unknown as ExportV1 | ExportV2;
   if (!unique(b.exercises) || !unique(b.plans) || !unique(b.sessions) || !unique(b.sets) || new Set(b.preferences.map(p=>p.key)).size !== b.preferences.length) throw new Error('Doppelte Datensatz-IDs im Backup.');
   const exerciseIds = new Set(b.exercises.map(e=>e.id));
   const sessionIds = new Set(b.sessions.map(s=>s.id));
   if (b.plans.some(p=>p.days.some(d=>d.exercises.some(e=>!exerciseIds.has(e.exerciseId))))) throw new Error('Trainingsplan verweist auf unbekannte Übung.');
   if (b.sets.some(s=>!exerciseIds.has(s.exerciseId) || !sessionIds.has(s.sessionId))) throw new Error('Satz verweist auf unbekannte Einheit oder Übung.');
+  if (b.schemaVersion === 2) {
+    const extra: [string, unknown, (v: unknown)=>boolean][] = [
+      ['foods', b.foods, isFood], ['foodEntries', b.foodEntries, isFoodEntry],
+      ['recipes', b.recipes, isRecipe], ['nutritionGoals', b.nutritionGoals, isNutritionGoal],
+      ['bodyMeasurements', b.bodyMeasurements, isBodyMeasurement], ['bodyCategories', b.bodyCategories, isBodyCategory]
+    ];
+    for (const [name, arr, predicate] of extra) {
+      if (!Array.isArray(arr) || arr.length > 100000 || !arr.every(predicate) || !unique(arr)) {
+        throw new Error(`Ungültige oder doppelte Daten im Bereich ${name}.`);
+      }
+    }
+  }
   return b;
 }
 
@@ -36,24 +63,50 @@ export function saveFile(contents: BlobPart, name: string, mime: string) {
   const a = document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+export async function collectBackup(): Promise<ExportV2> {
+  const [exercises,plans,sessions,sets,preferences,foods,foodEntries,recipes,nutritionGoals,bodyMeasurements,bodyCategories] =
+    await db.transaction('r', db.tables, () => Promise.all([
+      db.exercises.toArray(), db.plans.toArray(), db.sessions.toArray(), db.sets.toArray(), db.preferences.toArray(),
+      db.foods.toArray(), db.foodEntries.toArray(), db.recipes.toArray(), db.nutritionGoals.toArray(),
+      db.bodyMeasurements.toArray(), db.bodyCategories.toArray()
+    ]));
+  return {app:'gym-intelligence',schemaVersion:2,exportedAt:new Date().toISOString(),exercises,plans,sessions,sets,preferences,
+    foods,foodEntries,recipes,nutritionGoals,bodyMeasurements,bodyCategories};
+}
 export async function exportBackup() {
-  const [exercises,plans,sessions,sets,preferences] = await db.transaction('r',db.exercises,db.plans,db.sessions,db.sets,db.preferences,async()=>Promise.all([
-    db.exercises.toArray(), db.plans.toArray(), db.sessions.toArray(), db.sets.toArray(), db.preferences.toArray()
-  ]));
-  const data: ExportV1 = {app:'gym-intelligence',schemaVersion:1,exportedAt:new Date().toISOString(),exercises,plans,sessions,sets,preferences};
-  saveFile(JSON.stringify(data,null,2),`gym-backup-${new Date().toISOString().slice(0,10)}.json`,'application/json');
+  const json = JSON.stringify(await collectBackup());
+  if (new Blob([json]).size > MAX_BACKUP_BYTES) throw new Error('Die Sicherung überschreitet das Limit von 100 MB. Exportiere die Trainingssätze alternativ als CSV.');
+  saveFile(json,`gym-backup-${new Date().toISOString().slice(0,10)}.json`,'application/json');
   await db.preferences.put({key:'lastBackup',value:new Date().toISOString()});
 }
+export async function exportLegacyTrainingBackup() {
+  const {exercises,plans,sessions,sets,preferences} = await collectBackup();
+  const data: ExportV1 = { app:'gym-intelligence', schemaVersion:1, exportedAt:new Date().toISOString(), exercises,plans,sessions,sets,preferences };
+  saveFile(JSON.stringify(data), 'gym-training-schema-1.json', 'application/json');
+}
 export async function importBackup(file: File) {
-  if (file.size > 20_000_000) throw new Error('Die Datei ist größer als 20 MB.');
-  const data = validateBackup(JSON.parse(await file.text()) as unknown);
-  await db.transaction('rw',db.exercises,db.plans,db.sessions,db.sets,db.preferences,async()=>{
-    await Promise.all([db.exercises.clear(),db.plans.clear(),db.sessions.clear(),db.sets.clear(),db.preferences.clear()]);
+  if (file.size > MAX_BACKUP_BYTES) throw new Error('Die Datei ist größer als 100 MB.');
+  await restoreBackup(JSON.parse(await file.text()) as unknown);
+}
+export async function restoreBackup(value: unknown) {
+  const data = validateBackup(value);
+  const oldTables = [db.exercises, db.plans, db.sessions, db.sets, db.preferences];
+  const tables = data.schemaVersion === 2 ? db.tables : oldTables;
+  await db.transaction('rw', tables, async()=>{
+    await Promise.all(tables.map(table=>table.clear()));
     await db.exercises.bulkAdd(data.exercises);
     await db.plans.bulkAdd(data.plans);
     await db.sessions.bulkAdd(data.sessions);
     await db.sets.bulkAdd(data.sets);
     await db.preferences.bulkAdd(data.preferences);
+    if (data.schemaVersion === 2) {
+      await db.foods.bulkAdd(data.foods);
+      await db.foodEntries.bulkAdd(data.foodEntries);
+      await db.recipes.bulkAdd(data.recipes);
+      await db.nutritionGoals.bulkAdd(data.nutritionGoals);
+      await db.bodyMeasurements.bulkAdd(data.bodyMeasurements);
+      await db.bodyCategories.bulkAdd(data.bodyCategories);
+    }
     await db.preferences.put({key:'initialized',value:new Date().toISOString()});
   });
 }
