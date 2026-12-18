@@ -11,7 +11,7 @@ const valid: ExportV1={
 };
 describe('Backup-Validierung',()=>{
  it('nimmt ein gültiges Schema-1-Backup an',()=>expect(validateBackup(valid)).toEqual(valid));
- it('lehnt unbekannte Versionen ab',()=>expect(()=>validateBackup({...valid,schemaVersion:2})).toThrow());
+ it('lehnt unbekannte Versionen ab',()=>expect(()=>validateBackup({...valid,schemaVersion:99})).toThrow());
  it('lehnt beschädigte Übungsreferenzen ab',()=>expect(()=>validateBackup({...valid,sets:[{...valid.sets[0],exerciseId:'missing'}]})).toThrow());
  it('lehnt doppelte Datensätze ab',()=>expect(()=>validateBackup({...valid,sets:[valid.sets[0],valid.sets[0]]})).toThrow());
  it('lehnt negative Lastwerte ab',()=>expect(()=>validateBackup({...valid,sets:[{...valid.sets[0],weight:-2}]})).toThrow());

@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, BookOpen, Check, CheckCircle2, ChevronDown, ChevronUp, Download, Dumbbell, FileText, HardDriveDownload, Info, LayoutDashboard, Pencil, Play, Plus, Save, Search, Settings2, ShieldCheck, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, BookOpen, Check, CheckCircle2, ChevronDown, ChevronUp, Download, Dumbbell, FileText, HardDriveDownload, Info, LayoutDashboard, Pencil, Play, Plus, Save, Search, Settings2, ShieldCheck, Ellipsis, Users, Utensils, Ruler, Trash2, Upload, X } from 'lucide-react';
 import { db, uid, updatePlan } from './lib/db';
-import { exportBackup, exportCsv, importBackup } from './lib/backup';
+import { exportBackup, exportCsv, exportLegacyTrainingBackup, importBackup } from './lib/backup';
 import { bestWeight, durationMs, formatDuration, formatWeight, lastLoggedSet, volume } from './lib/stats';
 import type { Exercise, Muscle, Plan, PlanDay, PlanExercise, Session, SetKind, WorkoutSet } from './types';
 import { MUSCLES } from './types';
 
-type Tab = 'dashboard'|'training'|'library'|'progress'|'coach';
+import Nutrition from './features/nutrition/Nutrition';
+import Body from './features/body/Body';
+import Friends, { FriendSync } from './features/friends/Friends';
+
+type Tab = 'dashboard'|'training'|'library'|'progress'|'more'|'friends'|'nutrition'|'body';
+const MORE = [
+  { id: 'friends', label: 'Freunde', Icon: Users, note: 'Freundschaften und geteilte Bestleistungen' },
+  { id: 'nutrition', label: 'Ernährung', Icon: Utensils, note: 'Mahlzeiten und Nährwerte' },
+  { id: 'body', label: 'Körperwerte', Icon: Ruler, note: 'Private Messwerte und Fortschrittsbilder' }
+] as const;
 const NAV: {id:Tab; label:string; Icon: typeof Activity}[] = [
   {id:'dashboard',label:'Start',Icon:LayoutDashboard}, {id:'training',label:'Training',Icon:Dumbbell},
   {id:'library',label:'Übungen',Icon:BookOpen}, {id:'progress',label:'Fortschritt',Icon:BarChart3},
-  {id:'coach',label:'Coach',Icon:Sparkles}
+  {id:'more',label:'Mehr',Icon:Ellipsis}
 ];
 const dateStr = (n: number) => new Date(n).toLocaleDateString('de-DE', {day:'2-digit',month:'short',year:'numeric'});
 const timeStr = (n: number) => new Date(n).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
@@ -20,12 +29,15 @@ function Empty({children}:{children:ReactNode}) {return <div className="rounded-
 function Status({message, onClose}:{message:string;onClose:()=>void}) {return <div role="status" className="fixed top-4 left-4 right-4 z-[100] mx-auto max-w-lg bg-panel2 border border-accent/50 text-white rounded-xl shadow-2xl p-4 flex items-center justify-between gap-3"><span className="text-sm">{message}</span><button aria-label="Schließen" onClick={onClose}><X size={18}/></button></div>}
 
 export default function App() {
-  const [tab,setTab]=useState<Tab>('dashboard'); const [editing,setEditing]=useState(false);
+  const [tab,setTab]=useState<Tab>(()=>new URLSearchParams(location.search).get('bereich')==='freunde'?'friends':'dashboard'); const [editing,setEditing]=useState(false);
   const [settings,setSettings]=useState(false); const [message,setMessage]=useState('');
   const plans = useLiveQuery(()=>db.plans.orderBy('updatedAt').reverse().toArray(),[],[]);
   const sessions = useLiveQuery(()=>db.sessions.orderBy('startedAt').reverse().toArray(),[],[]);
-  const sets = useLiveQuery(()=>db.sets.toArray(),[],[]);
-  const exercises = useLiveQuery(()=>db.exercises.toArray(),[],[]);
+  const loadedSets = useLiveQuery(()=>db.sets.toArray());
+  const loadedExercises = useLiveQuery(()=>db.exercises.toArray());
+  const sets = loadedSets ?? [];
+  const exercises = loadedExercises ?? [];
+  const moreActive = MORE.some(item=>item.id===tab);
   const prefs = useLiveQuery(()=>db.preferences.toArray(),[],[]);
   const active = sessions.find(s=>!s.endedAt);
   const activeCount = sets.filter(s=>s.sessionId===active?.id).length;
@@ -40,7 +52,7 @@ export default function App() {
   const backupDue = sessions.length>=3 && (!lastBackup || Date.now()-new Date(lastBackup).getTime()>7*86400000);
   return <div className="min-h-dvh mx-auto max-w-2xl pb-24 safe-bottom">
     <header className="sticky top-0 z-30 bg-canvas/95 backdrop-blur-xl border-b border-line/60" style={{paddingTop:'env(safe-area-inset-top, 0px)'}}>
-      <div className="px-4 py-4 flex items-center justify-between"><div className="flex gap-3 items-center"><div className="bg-accent rounded-xl p-2"><Dumbbell size={23}/></div><div><p className="font-black tracking-wider leading-none">GYM <span className="text-accent">INTELLIGENCE</span></p><p className="tiny mt-1">LOCAL FIRST · VERSION 0.1</p></div></div>
+      <div className="px-4 py-4 flex items-center justify-between"><div className="flex gap-3 items-center"><div className="bg-accent rounded-xl p-2"><Dumbbell size={23}/></div><div><p className="font-black tracking-wider leading-none">GYM <span className="text-accent">INTELLIGENCE</span></p><p className="tiny mt-1">LOCAL FIRST</p></div></div>
       <button className="btn-muted !p-2.5" onClick={()=>setSettings(true)} aria-label="Datensicherung und Einstellungen"><Settings2 size={20}/></button></div>
     </header>
     <main className="px-4 pt-6 space-y-6">
@@ -49,10 +61,15 @@ export default function App() {
       {tab==='training' && (editing ? <PlanEditor plans={plans} exercises={exercises} onClose={()=>setEditing(false)} toast={toast}/> : active ? <Workout key={active.id} session={active} plan={plans.find(p=>p.id===active.planId)} sets={sets} exercises={exercises} onEnd={()=>setTab('progress')} onEditor={()=>setEditing(true)} toast={toast}/> : <TrainingPicker plans={plans} sessions={sessions} onStart={start} onEdit={()=>setEditing(true)}/>)}
       {tab==='library' && <Library exercises={exercises} onCreated={toast}/>}
       {tab==='progress' && <Progress sessions={sessions} sets={sets} exercises={exercises} onGoTraining={()=>setTab('training')} toast={toast}/>}
-      {tab==='coach' && <Coach />}
+      {tab==='more' && <section><Head tag="Weitere Bereiche" title="Mehr"/><div className="space-y-2">{MORE.map(({id,label,Icon,note})=><button type="button" className="panel w-full text-left flex items-center gap-3 hover:border-accent" key={id} onClick={()=>setTab(id)}><Icon className="text-accent" size={23}/><span><span className="block font-bold">{label}</span><span className="subtle">{note}</span></span><ArrowRight className="ml-auto text-subdued" size={18}/></button>)}</div></section>}
+      {moreActive && <div className="flex flex-wrap gap-2" role="group" aria-label="Weitere Bereiche">{MORE.map(({id,label})=><button key={id} type="button" className={tab===id?'btn-primary !py-2':'btn-muted !py-2'} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id)}>{label}</button>)}</div>}
+      {tab==='friends' && <Friends exercises={exercises} sets={sets}/>}
+      {tab==='nutrition' && <Nutrition/>}
+      {tab==='body' && <Body/>}
     </main>
-    <nav className="nav-bottom fixed z-40 bottom-0 left-0 right-0 bg-[#131316]/95 backdrop-blur-xl border-t border-line"><div className="max-w-2xl mx-auto flex justify-around px-2 py-2">
-      {NAV.map(({id,label,Icon})=><button key={id} onClick={()=>{setTab(id);setEditing(false)}} className={`relative flex flex-col items-center gap-1 rounded-xl px-2 py-2 min-w-[58px] ${tab===id?'text-accent':'text-subdued'}`} aria-current={tab===id?'page':undefined}><Icon size={21} strokeWidth={tab===id?2.6:1.8}/><span className="text-[10px] font-semibold">{label}</span>{id==='training'&&activeCount>0&&<span className="absolute right-0 top-0 bg-accent text-white text-[10px] rounded-full w-4 h-4">{activeCount}</span>}</button>)}
+    {loadedSets && loadedExercises && <FriendSync sets={loadedSets} exercises={loadedExercises}/>}
+    <nav aria-label="Hauptnavigation" className="nav-bottom fixed z-40 bottom-0 left-0 right-0 bg-[#131316]/95 backdrop-blur-xl border-t border-line"><div className="max-w-2xl mx-auto flex justify-around px-2 py-2">
+      {NAV.map(({id,label,Icon})=><button key={id} onClick={()=>{setTab(id);setEditing(false)}} className={`relative flex flex-col items-center gap-1 rounded-xl px-2 py-2 min-w-[58px] ${(tab===id || (id==='more' && moreActive))?'text-accent':'text-subdued'}`} aria-current={(tab===id || (id==='more' && moreActive))?'page':undefined}><Icon size={21} strokeWidth={tab===id?2.6:1.8}/><span className="text-[10px] font-semibold">{label}</span>{id==='training'&&activeCount>0&&<span className="absolute right-0 top-0 bg-accent text-white text-[10px] rounded-full w-4 h-4">{activeCount}</span>}</button>)}
     </div></nav>
     {settings&&<Settings close={()=>setSettings(false)} toast={toast} sessionsCount={sessions.length}/>}
     {!!message && <Status message={message} onClose={()=>setMessage('')}/>}
@@ -174,15 +191,14 @@ function Progress({sessions,sets,exercises,onGoTraining,toast}:{sessions:Session
  <div className="panel"><Head tag="Trainingshistorie" title="Letzte Einheiten"/>{completed.length ? completed.map(s=>{const own=sets.filter(x=>x.sessionId===s.id).sort((a,b)=>a.completedAt-b.completedAt);return <div key={s.id} className="border-b last:border-0 border-line py-3"><button onClick={()=>setExpanded(expanded===s.id?'':s.id)} className="w-full flex justify-between items-center text-left"><div><p className="font-bold">{s.dayName}</p><p className="subtle text-xs">{dateStr(s.startedAt)} · {formatDuration(durationMs(s))}</p></div><div className="flex gap-2 items-center"><span className="text-xs font-semibold">{own.length} Sätze</span>{expanded===s.id?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</div></button>{expanded===s.id&&<div className="mt-3 bg-panel2 p-3 rounded-xl space-y-2"><p className="tiny">Trainingsvolumen {formatWeight(volume(own))} kg × Wdh.</p>{own.map((x,i)=><div key={x.id} className="space-y-1"><p className="text-xs text-subdued">{exercises.find(e=>e.id===x.exerciseId)?.name??'Unbekannt'}</p><LoggedSet s={x} index={i+1} toast={toast}/></div>)}{s.note&&<p className="subtle pt-1">Notiz: {s.note}</p>}</div>}</div>}):<Empty>Es gibt noch keine abgeschlossenen Trainingseinheiten. <button className="underline text-accent" onClick={onGoTraining}>Training starten</button></Empty>}</div>
  <p className="text-xs text-subdued">Erweiterte Diagramme, Trendanalysen und automatische Rekordberichte folgen in Phase 3 bis 5. Die gespeicherten Sätze bilden bereits die Datenbasis.</p></>;
 }
-function Coach() {return <><Head tag="Roadmap · Phase 4 bis 6" title="AI Coach"/><div className="panel space-y-4"><div className="bg-accent/15 text-accent rounded-xl w-14 h-14 flex items-center justify-center"><Sparkles size={29}/></div><h3 className="heading">Science statt Fantasiezahlen</h3><p className="subtle">Der Coach mit Science-, Massive- und Hybrid-Modus sowie die Video-Technikanalyse sind für spätere Versionen geplant. Version 0.1 behauptet keine KI-Auswertung, die sie noch nicht leisten kann.</p><div className="panel2"><p className="font-bold">Bis dahin zählt die Grundlage.</p><p className="subtle mt-2">Trag Gewichte, Wiederholungen und RIR ein. Damit entstehen die Daten für zukünftige Progressionsvorschläge und Trainingsberichte.</p></div><p className="font-bold text-accent">Muss ned schmecke, muss wirke. Die Technik bleibt trotzdem sauber.</p></div></>}
 function Settings({close,toast,sessionsCount}:{close:()=>void;toast:(s:string)=>void;sessionsCount:number}) {
  const [busy,setBusy]=useState(false);
  const handle=async(fn:()=>Promise<void>,success:string)=>{setBusy(true);try{await fn();toast(success)}catch(err){toast('Fehler: '+(err instanceof Error?err.message:String(err)))}finally{setBusy(false)}};
- const doImport=(file:File|undefined)=>{if(!file)return;if(!confirm('Backup importieren? Alle derzeit lokal gespeicherten Daten werden durch den Dateiinhalt ersetzt. Erstelle am besten vorher ein Backup.'))return;void handle(()=>importBackup(file),'Backup importiert.');};
- const wipe=async()=>{if(!confirm('Wirklich ALLE lokalen Trainingsdaten löschen? Das ist ohne Backup nicht rückgängig zu machen.'))return;if(prompt('Zur Bestätigung LÖSCHEN eingeben:')!=='LÖSCHEN')return;await db.transaction('rw',db.exercises,db.plans,db.sessions,db.sets,db.preferences,async()=>{await Promise.all([db.exercises.clear(),db.plans.clear(),db.sessions.clear(),db.sets.clear(),db.preferences.clear()])});await db.close();location.reload()};
+ const doImport=(file:File|undefined)=>{if(!file)return;if(!confirm('Backup importieren? Die lokalen Bereiche, die das Backup enthält, werden durch den Dateiinhalt ersetzt. Erstelle am besten vorher ein Backup.'))return;void handle(()=>importBackup(file),'Backup importiert.');};
+ const wipe=async()=>{if(!confirm('Wirklich ALLE lokalen Trainingsdaten löschen? Das ist ohne Backup nicht rückgängig zu machen.'))return;if(prompt('Zur Bestätigung LÖSCHEN eingeben:')!=='LÖSCHEN')return;await db.transaction('rw',db.tables,async()=>{await Promise.all(db.tables.map(table=>table.clear()))});await db.close();location.reload()};
  return <div className="fixed inset-0 bg-black/90 z-50 overflow-y-auto" style={{paddingTop:'env(safe-area-inset-top, 0px)'}}><div className="max-w-2xl mx-auto p-4 pb-20 space-y-4"><div className="flex justify-between items-center"><div><p className="tiny text-accent">Daten und Privatsphäre</p><h2 className="heading">Einstellungen</h2></div><button className="btn-muted !p-2" onClick={close}><X size={19}/></button></div>
- <div className="panel space-y-3"><h3 className="font-bold">Datensicherung</h3><p className="subtle">Alle Daten sind nur in diesem Browser gespeichert. iOS kann lokale Daten unter bestimmten Bedingungen löschen. Sichere die JSON-Datei außerhalb des App-Speichers, etwa in der Dateien-App.</p><button disabled={busy} onClick={()=>void handle(exportBackup,'Backup-Datei erstellt. Speichere sie bitte außerhalb der App.')} className="btn-primary w-full"><Download size={18}/> Komplettes JSON-Backup</button><label className="btn-muted w-full cursor-pointer"><Upload size={18}/> JSON-Backup importieren<input type="file" accept=".json,application/json" className="hidden" onChange={e=>{doImport(e.target.files?.[0]);e.target.value=''}}/></label><button disabled={busy} className="btn-muted w-full" onClick={()=>void handle(exportCsv,'CSV-Datei erstellt.')}><FileText size={18}/> Alle Sätze als CSV</button><p className="text-xs text-subdued">{sessionsCount} Trainingseinheiten im lokalen Verlauf. Eine automatische Cloud-Synchronisation gibt es nicht.</p></div>
+ <div className="panel space-y-3"><h3 className="font-bold">Datensicherung</h3><p className="subtle">Training, Ernährung, Körperwerte und Bilder bleiben in diesem Browser. Die JSON-Datei enthält diese privaten Daten und ist nicht verschlüsselt. iOS kann lokale Daten unter bestimmten Bedingungen löschen. Sichere die JSON-Datei außerhalb des App-Speichers, etwa in der Dateien-App.</p><button disabled={busy} onClick={()=>void handle(exportBackup,'Backup-Datei erstellt. Speichere sie bitte außerhalb der App.')} className="btn-primary w-full"><Download size={18}/> Komplettes JSON-Backup</button><label className="btn-muted w-full cursor-pointer"><Upload size={18}/> JSON-Backup importieren<input type="file" accept=".json,application/json" className="hidden" onChange={e=>{doImport(e.target.files?.[0]);e.target.value=''}}/></label><button disabled={busy} className="btn-muted w-full" onClick={()=>void handle(exportCsv,'CSV-Datei erstellt.')}><FileText size={18}/> Alle Sätze als CSV</button><button disabled={busy} className="btn-muted w-full" onClick={()=>void handle(exportLegacyTrainingBackup,'Trainings-Backup für Version 0.1 erstellt.')}>Trainings-Backup für Version 0.1</button><p className="text-xs text-subdued">{sessionsCount} Trainingseinheiten im lokalen Verlauf. Lokale Daten werden nicht zwischen Geräten synchronisiert. Das Freundeskonto ist nicht Bestandteil des Backups.</p></div>
  <div className="panel space-y-3"><h3 className="font-bold">Installation auf dem iPhone</h3><ol className="text-sm text-subdued list-decimal pl-5 space-y-2"><li>App einmal online per HTTPS öffnen, zum Beispiel auf GitHub Pages.</li><li>In Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen.</li><li>Die App vom Home-Bildschirm starten und Offlinebetrieb testen.</li><li>Immer wieder ein JSON-Backup in „Auf meinem iPhone“ oder iCloud Drive speichern.</li></ol><p className="text-xs text-subdued">Beim ersten Aufruf müssen Dateien geladen werden. Offline-Nutzung und Datenerhalt sind von den iOS-Speicherregeln abhängig.</p></div>
- <div className="panel"><h3 className="font-bold flex items-center gap-2"><ShieldCheck size={18} className="text-emerald-400"/> Datenschutz</h3><p className="subtle mt-2">Keine Benutzerkonten, keine Analytik-Skripte, keine Netz-API. Die Übungen sind mit der App gebündelt. GitHub Pages hostet nur statische Programmdateien, nie deinen privaten Trainingsverlauf.</p></div>
- <div className="panel space-y-2"><h3 className="font-bold text-red-300">Gefahrenzone</h3><p className="subtle">Löschen entfernt auch die Übungsbibliothek. Nach dem Neuladen wird die Standardbibliothek neu erstellt.</p><button disabled={busy} className="btn-muted w-full text-red-300" onClick={()=>void wipe()}><Trash2 size={17}/> Alle lokalen Daten löschen</button></div></div></div>;
+ <div className="panel"><h3 className="font-bold flex items-center gap-2"><ShieldCheck size={18} className="text-emerald-400"/> Datenschutz</h3><p className="subtle mt-2">Nur der optionale Freundesbereich nutzt ein Online-Konto und nur dort freigegebene Bestleistungen. Körperwerte, Bilder und Mahlzeiten werden nie hochgeladen. Die Online-Lebensmittelsuche sendet nur den eingegebenen Suchbegriff oder Barcode.</p></div>
+ <div className="panel space-y-2"><h3 className="font-bold text-red-300">Gefahrenzone</h3><p className="subtle">Löschen entfernt lokale Trainings-, Ernährungs- und Körperdaten samt Bildern, aber nicht dein Online-Konto oder dort bereits freigegebene Rekorde.</p><button disabled={busy} className="btn-muted w-full text-red-300" onClick={()=>void wipe()}><Trash2 size={17}/> Alle lokalen Daten löschen</button></div></div></div>;
 }

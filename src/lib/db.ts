@@ -1,5 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Exercise, Plan, Session, WorkoutSet, Preference } from '../types';
+import type { BodyMeasurement, BodyCategory } from '../features/body/types';
+import type { Food, FoodEntry, Recipe, NutritionGoal } from '../features/nutrition/types';
 import { library } from '../data/library';
 
 class GymDatabase extends Dexie {
@@ -8,6 +10,12 @@ class GymDatabase extends Dexie {
   sessions!: EntityTable<Session, 'id'>;
   sets!: EntityTable<WorkoutSet, 'id'>;
   preferences!: EntityTable<Preference, 'key'>;
+  foods!: EntityTable<Food, 'id'>;
+  foodEntries!: EntityTable<FoodEntry, 'id'>;
+  recipes!: EntityTable<Recipe, 'id'>;
+  nutritionGoals!: EntityTable<NutritionGoal, 'id'>;
+  bodyMeasurements!: EntityTable<BodyMeasurement, 'id'>;
+  bodyCategories!: EntityTable<BodyCategory, 'id'>;
   constructor() {
     super('gym-intelligence');
     // Increment the version and add migrations before changing a deployed schema.
@@ -17,6 +25,14 @@ class GymDatabase extends Dexie {
       sessions: 'id, planId, dayId, startedAt, endedAt',
       sets: 'id, sessionId, exerciseId, planExerciseId, completedAt',
       preferences: 'key'
+    });
+    this.version(2).stores({
+      foods: 'id,name,barcode,favorite,lastUsedAt',
+      foodEntries: 'id,day,meal,[day+meal]',
+      recipes: 'id,name',
+      nutritionGoals: 'id',
+      bodyMeasurements: 'id,takenAt',
+      bodyCategories: 'id'
     });
   }
 }

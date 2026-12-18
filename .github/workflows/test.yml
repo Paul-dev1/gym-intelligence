@@ -1,0 +1,41 @@
+name: Tests ohne Veröffentlichung
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+  social:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Lokalen Testserver starten
+        run: supabase start
+      - name: Mit zwei Testkonten prüfen
+        shell: bash
+        run: |
+          status="$(supabase status -o json)"
+          export LOCAL_SUPABASE_URL="$(jq -er '.API_URL' <<< "$status")"
+          export LOCAL_SUPABASE_KEY="$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY' <<< "$status")"
+          node scripts/test-social-local.mjs
