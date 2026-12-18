@@ -1,4 +1,6 @@
-# GYM INTELLIGENCE
+# STRIVN
+
+Früher Gym Intelligence. Die bestehende App-Adresse, lokale Datenbank und Backup-Formate bleiben beim Namenswechsel unverändert.
 
 Eine **lokal speichernde Fitness-PWA für iPhone und PC**. Training, Ernährung und Körperwerte werden lokal gespeichert. Das optionale Freundessystem teilt nur selbst gewählte Bestleistungen.
 

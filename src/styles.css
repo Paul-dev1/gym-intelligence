@@ -4,19 +4,22 @@
 :root { color-scheme: dark; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 body { @apply bg-canvas text-white antialiased; margin:0; }
 button { -webkit-tap-highlight-color: transparent; }
+@layer base {
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-accent; }
+}
 @layer components {
   .panel { @apply bg-panel border border-line rounded-2xl p-4; }
   .panel2 { @apply bg-panel2 border border-line rounded-xl p-3; }
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-40; }
-  .btn-primary { @apply btn bg-accent text-white hover:bg-red-500; }
-  .btn-muted { @apply btn bg-panel2 border border-line text-white hover:bg-[#31323a]; }
+  .btn-primary { @apply btn bg-accent text-accent-ink hover:bg-accent-hover; }
+  .btn-muted { @apply btn bg-panel2 border border-line text-white hover:bg-line; }
   .btn-plain { @apply btn text-subdued hover:text-white; }
-  .field { @apply w-full rounded-xl border border-line bg-[#111115] px-3 py-3 text-white outline-none focus:border-accent min-w-0; }
-  .field-sm { @apply rounded-lg border border-line bg-[#111115] px-2 py-2 text-white outline-none focus:border-accent min-w-0; }
+  .field { @apply w-full rounded-xl border border-line bg-canvas px-3 py-3 text-white outline-none focus:border-accent min-w-0; }
+  .field-sm { @apply rounded-lg border border-line bg-canvas px-2 py-2 text-white outline-none focus:border-accent min-w-0; }
   .tiny { @apply text-[11px] uppercase tracking-[0.12em] font-bold text-subdued; }
   .subtle { @apply text-subdued text-sm; }
   .heading { @apply text-xl font-extrabold tracking-tight; }
 }
-::-webkit-scrollbar { width:6px; } ::-webkit-scrollbar-thumb { background:#383840; border-radius:999px; }
+::-webkit-scrollbar { width:6px; } ::-webkit-scrollbar-thumb { background:#334556; border-radius:999px; }
 .safe-bottom { padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 5rem); }
 .nav-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestWeight, durationMs, formatDuration, lastLoggedSet, volume } from '../stats';
+import { bestWeight, durationMs, formatDuration, formatVolume, lastLoggedSet, volume } from '../stats';
 import type { WorkoutSet } from '../../types';
 const sets: WorkoutSet[] = [
  {id:'1',sessionId:'old',planExerciseId:'p',exerciseId:'bench',weight:20,reps:10,rir:2,kind:'warmup',completedAt:1},
@@ -7,6 +7,7 @@ const sets: WorkoutSet[] = [
  {id:'3',sessionId:'new',planExerciseId:'p',exerciseId:'bench',weight:35,reps:8,rir:1,kind:'drop',completedAt:3}
 ];
 describe('Trainingsstatistik',()=>{
+ it('kürzt große Volumenwerte mit deutschem Zahlenformat',()=>expect([0,9999,12345,1234567,999999].map(formatVolume)).toEqual(['0','9.999','12,3 Tsd.','1,2 Mio.','1 Mio.']));
  it('Warm-ups zählen nicht zum Trainingsvolumen',()=>expect(volume(sets)).toBe(680));
  it('berechnet das höchste Arbeitsgewicht',()=>expect(bestWeight(sets,'bench')).toBe(40));
  it('liefert den letzten Arbeitssatz einer anderen Session',()=>expect(lastLoggedSet(sets,'bench','new')?.id).toBe('2'));
